@@ -1,20 +1,30 @@
 {
     "$schema": "https://json.schemastore.org/claude-code-settings.json",
-    "respectGitignore": true,
+    "respectGitignore": false,
     "cleanupPeriodDays": 15,
+    "desktopSessionCleanupPeriodDays": 15,
     "env": {
-        "DISABLE_BUG_COMMAND": "1",
         "DISABLE_ERROR_REPORTING": "1",
+        "DISABLE_FEEDBACK_COMMAND": "1",
         "DISABLE_TELEMETRY": "1"
     },
     "hooks": {
         "Notification": [
             {
-                "matcher": "permission_prompt",
+                "matcher": "permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input",
                 "hooks": [
                     {
                         "type": "command",
                         "command": "\"$HOME\"/.claude/hooks/notify-claude.sh ask"
+                    }
+                ]
+            },
+            {
+                "matcher": "idle_prompt",
+                "hooks": [
+                    {
+                        "type": "command",
+                        "command": "\"$HOME\"/.claude/hooks/notify-claude.sh done"
                     }
                 ]
             }
@@ -29,21 +39,12 @@
                     }
                 ]
             }
-        ],
-        "Stop": [
-            {
-                "hooks": [
-                    {
-                        "type": "command",
-                        "command": "\"$HOME\"/.claude/hooks/notify-claude.sh done"
-                    }
-                ]
-            }
         ]
     },
     "includeGitInstructions": true,
     "permissions": {
-        "defaultMode": "plan",
+        "defaultMode": "auto",
+        "disableBypassPermissionsMode": "disable",
         "deny": [
             "Bash(git filter-branch *)",
             "Bash(git filter-repo *)",
@@ -51,51 +52,85 @@
             "Bash(git push --force *)",
             "Bash(git push --force-with-lease *)",
             "Bash(git reset --hard *)",
+            "Bash(rm -fr *)",
             "Bash(rm -rf *)",
-            "Read(**/*.jks)",
-            "Read(**/*.key)",
-            "Read(**/*.keystore)",
-            "Read(**/*.mobileprovision)",
-            "Read(**/*.p12)",
-            "Read(**/*.pem)",
-            "Read(**/*.pfx)",
-            "Read(**/.env)",
-            "Read(**/.env.*)",
-            "Read(**/secrets/**)",
-            "Read(./.env)",
-            "Read(./.env.*)",
-            "Read(./secrets/**)",
+            "Read(//**/*.jks)",
+            "Read(//**/*.key)",
+            "Read(//**/*.keychain-db)",
+            "Read(//**/*.keystore)",
+            "Read(//**/*.mobileprovision)",
+            "Read(//**/*.p12)",
+            "Read(//**/*.p8)",
+            "Read(//**/*.pem)",
+            "Read(//**/*.pfx)",
+            "Read(//**/.env)",
+            "Read(//**/.env.*)",
+            "Read(//**/secrets/**)",
+            "Read(~/.aws/**)",
+            "Read(~/.config/gh/**)",
+            "Read(~/.docker/config.json)",
             "Read(~/.gnupg/**)",
+            "Read(~/.kube/**)",
             "Read(~/.netrc)",
+            "Read(~/.npmrc)",
             "Read(~/.ssh/**)"
         ],
         "ask": [
             "Bash(git branch -D *)",
             "Bash(git branch -d *)",
+            "Bash(git branch --delete *)",
+            "Bash(git checkout -- *)",
+            "Bash(git clean *)",
             "Bash(git commit *)",
             "Bash(git merge *)",
             "Bash(git push *)",
             "Bash(git rebase *)",
+            "Bash(git restore *)",
+            "Bash(git stash clear *)",
+            "Bash(git stash drop *)",
             "Bash(git tag *)",
             "Bash(git worktree add *)",
             "Bash(git worktree prune *)",
             "Bash(git worktree remove *)",
+            "Bash(rm *)",
             "Read(**/*credential*)",
             "Read(**/*secret*)",
             "Read(**/*Credential*)",
             "Read(**/*Secret*)"
         ]
     },
-    "model": "sonnet",
+    "model": "opus",
+    "fallbackModel": [],
+    "switchModelsOnFlag": false,
+    "modelSettings": {
+        "claude-opus-5-5": {
+            "effortLevel": "medium"
+        },
+        "claude-opus-5": {
+            "effortLevel": "medium"
+        },
+        "claude-opus-4-8": {
+            "effortLevel": "medium"
+        },
+        "claude-sonnet-5-5": {
+            "effortLevel": "medium"
+        },
+        "claude-sonnet-5": {
+            "effortLevel": "medium"
+        },
+        "claude-haiku-5-5": {
+            "effortLevel": "medium"
+        }
+    },
     "enableAllProjectMcpServers": false,
     "disableRemoteControl": false,
+    "isolatePeerMachines": true,
     "disableSkillShellExecution": false,
     "viewMode": "verbose",
     "feedbackSurveyRate": 0,
     "spinnerTipsEnabled": true,
+    "promptSuggestionEnabled": false,
     "syntaxHighlightingDisabled": false,
-    "alwaysThinkingEnabled": true,
-    "effortLevel": "medium",
     "fastModePerSessionOptIn": true,
     "awaySummaryEnabled": true,
     "showClearContextOnPlanAccept": false,
@@ -107,5 +142,6 @@
     "editorMode": "normal",
     "preferredNotifChannel": "auto",
     "showTurnDuration": true,
+    "timeFormat": "24-hour",
     "disableDeepLinkRegistration": "disable"
 }

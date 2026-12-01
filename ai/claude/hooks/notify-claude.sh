@@ -6,8 +6,13 @@
 
 set -uo pipefail
 
-# First thing, before any dependency can slow it down or fail.
-printf '\a'
+# The desktop app raises its own notifications; firing here too duplicates them.
+# No terminal bell either: hooks run without a controlling terminal and their
+# stdout is captured, so a '\a' never reaches it. preferredNotifChannel owns
+# the bell.
+if [[ "${CLAUDE_CODE_ENTRYPOINT:-}" == "claude-desktop" ]]; then
+    exit 0
+fi
 
 event="${1:-done}"
 title="Claude"

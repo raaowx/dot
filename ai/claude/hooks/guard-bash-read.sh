@@ -8,23 +8,33 @@ set -uo pipefail
 
 # Patterns kept in sync by hand with the permissions.deny / permissions.ask
 # entries in personal.json and professional.json.
+# Extension patterns differ on purpose: '[!.]*.key' instead of '*.key', so
+# that jq paths such as '.key' or '.data.key' are not mistaken for key files.
+# Hidden files such as '.private.key' are left to the Read(...) rules.
 readonly DENY_PATTERNS=(
-    '*.jks'
-    '*.key'
-    '*.keystore'
-    '*.mobileprovision'
-    '*.p12'
-    '*.pem'
-    '*.pfx'
+    '[!.]*.jks'
+    '[!.]*.key'
+    '[!.]*.keychain-db'
+    '[!.]*.keystore'
+    '[!.]*.mobileprovision'
+    '[!.]*.p12'
+    '[!.]*.p8'
+    '[!.]*.pem'
+    '[!.]*.pfx'
     '.env'
     '.env.*'
     '*/.env'
     '*/.env.*'
     '*/secrets/*'
     'secrets/*'
+    '*/.aws/*'
+    '*/.config/gh/*'
+    '*/.docker/config.json'
     '*/.gnupg/*'
+    '*/.kube/*'
     '.netrc'
     '*/.netrc'
+    '*/.npmrc'
     '*/.ssh/*'
 )
 
@@ -55,9 +65,11 @@ if [[ -z "$command_line" ]]; then
     exit 0
 fi
 
-# Strip shell punctuation so redirections and separators do not stay glued to
-# the paths, then keep the tokens that look like one.
-read -r -a tokens <<<"$(printf '%s' "$command_line" | tr '<>|;&()`"'"'" ' ' | tr -s ' ')"
+# Strip shell punctuation so redirections, separators, option values
+# (--file=.env, @.env) and brace lists do not stay glued to the paths, then
+# keep the tokens that look like one. Newlines are folded too: 'read' only
+# consumes the first line, so a multi-line command would otherwise escape.
+read -r -a tokens <<<"$(printf '%s' "$command_line" | tr '<>|;&()`"'"'"'=@{},\n\r' ' ' | tr -s ' ')"
 
 # Case-insensitive on purpose: CredentialsProvider.swift and SecretStore.swift
 # are the common spellings in Swift codebases.
