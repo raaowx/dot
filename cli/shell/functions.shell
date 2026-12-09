@@ -24,8 +24,21 @@ cleanup-history() {
   esac
 }
 cleanup-app-associated-files() {
+  local usage="Usage: cleanup-app-associated-files [-s|--system] [-l|--list] <app_name>"
+  local system_wide=0 list_only=0
+
+  while [ $# -gt 0 ]; do
+    case "$1" in
+    -s | --system) system_wide=1; shift ;;
+    -l | --list) list_only=1; shift ;;
+    --) shift; break ;;
+    -*) shell-error "Unknown option:$CB $1$WB. $usage"; return 1 ;;
+    *) break ;;
+    esac
+  done
+
   if [ $# -eq 0 ]; then
-    shell-error "Usage: cleanup-app-associated-files <app_name>"
+    shell-error "$usage"
     return 1
   fi
 
@@ -36,39 +49,54 @@ cleanup-app-associated-files() {
     return 1
   }
 
-  shell-info "Elevated permissions are required to search and delete protected directories"
+  # sudo in both scopes: apps and installers can leave root-owned files
+  # inside the user's home too
+  if [ "$list_only" -eq 1 ]; then
+    shell-info "Elevated permissions are required to search protected directories"
+  else
+    shell-info "Elevated permissions are required to search and delete protected directories"
+  fi
   sudo -v || { shell-error "Authentication failed"; return 1; }
 
-  # Directories excluded from the search — add or remove entries as needed
-  local -a excluded_dirs=(
-    "/Volumes"
-    "/System"
-    "/dev"
-    "/cores"
-    "/bin"
-    "/sbin"
-    "/home"
-    "/net"
-  )
+  # Default scope is the invoking user's home; --system searches from /
+  local search_root="$HOME"
+  # Paths never match an empty line, so in home scope the filter is a no-op
+  local exclude_regex='^$'
 
-  # Build grep exclusion regex from the array above
-  local joined exclude_regex
-  joined=$(printf '%s|' "${excluded_dirs[@]}"); joined="${joined%|}"
-  exclude_regex="^(${joined})(/|\$)"
+  if [ "$system_wide" -eq 1 ]; then
+    search_root="/"
+
+    # Directories excluded from the search — add or remove entries as needed
+    local -a excluded_dirs=(
+      "/Volumes"
+      "/System"
+      "/dev"
+      "/cores"
+      "/bin"
+      "/sbin"
+      "/home"
+      "/net"
+    )
+
+    # Build grep exclusion regex from the array above
+    local joined
+    joined=$(printf '%s|' "${excluded_dirs[@]}"); joined="${joined%|}"
+    exclude_regex="^(${joined})(/|\$)"
+  fi
 
   # Build fd search pattern: lowercase, spaces become .* (any separator, any length)
   local pattern
   pattern=$(printf '%s' "$app_name" | tr '[:upper:]' '[:lower:]' | sed 's/ /.*/g')
 
-  echo -e "$WB ··> Searching for residuals of$CB $app_name$WB...$RESET"
+  echo -e "$WB ··> Searching for residuals of$CB $app_name$WB in$MB $search_root$WB...$RESET"
 
   # Two fd passes: directories first (sorted shallow to deep), then files
   local -a dirs=() files=()
 
   while IFS= read -r line; do
-    dirs+=("$line")
+    dirs+=("${line%/}")  # fd appends / to directories
   done < <(
-    sudo "$fd_bin" --hidden --ignore-case -t d "$pattern" / 2>/dev/null \
+    sudo "$fd_bin" --hidden --ignore-case -t d "$pattern" "$search_root" 2>/dev/null \
       | grep -vE "$exclude_regex" \
       | awk '{ s=$0; gsub(/[^\/]/,"",s); print length(s) "\t" $0 }' \
       | sort -n \
@@ -78,7 +106,7 @@ cleanup-app-associated-files() {
   while IFS= read -r line; do
     files+=("$line")
   done < <(
-    sudo "$fd_bin" --hidden --ignore-case -t f "$pattern" / 2>/dev/null \
+    sudo "$fd_bin" --hidden --ignore-case -t f "$pattern" "$search_root" 2>/dev/null \
       | grep -vE "$exclude_regex"
   )
 
@@ -90,6 +118,19 @@ cleanup-app-associated-files() {
   fi
 
   echo -e "$WB ··> Found$CB $total$WB potential residuals ($CB${#dirs[@]}$WB directories,$CB ${#files[@]}$WB files)$RESET\n"
+
+  # --list: print every match and stop, nothing is deleted
+  if [ "$list_only" -eq 1 ]; then
+    local entry
+    for entry in "${dirs[@]}"; do
+      echo -e "$WB ··>$MB [DIR]$WB  $MB$entry$RESET"
+    done
+    for entry in "${files[@]}"; do
+      echo -e "$WB ··>$MB [FILE]$WB $MB$entry$RESET"
+    done
+    echo
+    return 0
+  fi
 
   local -a deleted_paths=()
   local deleted_dirs=0 deleted_files=0 skipped=0 failed=0
@@ -113,7 +154,7 @@ cleanup-app-associated-files() {
         deleted_paths+=("$dir")
         deleted_dirs=$(( deleted_dirs + 1 ))
       else
-        echo -e "$RB [ERROR] $WB Could not delete:$MB $dir$RESET"
+        shell-error "Could not delete:$MB $dir"
         failed=$(( failed + 1 ))
       fi
     fi
@@ -137,7 +178,7 @@ cleanup-app-associated-files() {
         deleted_paths+=("$file")
         deleted_files=$(( deleted_files + 1 ))
       else
-        echo -e "$RB [ERROR] $WB Could not delete:$MB $file$RESET"
+        shell-error "Could not delete:$MB $file"
         failed=$(( failed + 1 ))
       fi
     fi
